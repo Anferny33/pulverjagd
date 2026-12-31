@@ -29,7 +29,13 @@ const MOUNTS = {
   glider: { speed: 1, jump: 1, flip: 1 },
   racer: { speed: 1, jump: 1, flip: 1 },
 };
-const MOUNT_NAMES = { duck: 'Enten-Rutsche', yeti: 'Yeti-Ritt', snowmobile: 'Schneemobil', glider: 'Glider-Flug' };
+/** Wie die Reittiere auf jeder Map heißen; herd: wer schon reitet, bekommt sie als Gefolge. */
+export const MOUNT_NAMES = {
+  berg: { duck: 'Enten-Rutsche', yeti: 'Yeti-Ritt', snowmobile: 'Schneemobil', glider: 'Glider-Flug', herd: 'Enten-Gefolge' },
+  vulkan: { duck: 'Salamander-Rutsche', yeti: 'Golem-Ritt', snowmobile: 'Magma-Buggy', glider: 'Phönix-Flug', herd: 'Salamander-Gefolge' },
+  wueste: { duck: 'Fuchs-Rutsche', yeti: 'Kamel-Ritt', snowmobile: 'Fliegender Teppich', glider: 'Falken-Flug', herd: 'Fuchs-Gefolge' },
+  stadt: { duck: 'Quietsche-Rutsche', yeti: 'Roboter-Ritt', snowmobile: 'Schwebe-Motorrad', glider: 'Drohnen-Flug', herd: 'Quietsche-Gefolge' },
+};
 // Glider: Flugzeit in Sekunden, höchste und tiefste Flughöhe über der Piste, Steig- und Sinktempo
 // flap: Schwung und Dauer eines Flügelschlags beim Tippen
 const FLY = { time: 7, speed: 720, top: 620, low: 70, climb: 300, sink: 230, flap: 560, beat: 0.24 };
@@ -64,6 +70,7 @@ const HEAD = 58;          // Platz für den Kopf unter der Höhlendecke
 const CAVE_LEAD = 450;    // näher kommt die Lawine oben nicht, solange man unten ist
 const TOWER = { coins: 15, points: 200, boost: 1.2 }; // Lohn für den Hochweg bis zum Ende
 const RACE = { time: 5, speed: 1050 }; // Raketenschlitten: Sekunden und Tempo
+const FREE = { jump: 1.12, push: 70 }; // Freeride: höhere Sprünge und mehr Grundtempo
 const REPEAT = [1.25, 0.7, 0.45, 0.3]; // Freeride: Wert eines Tricks, je nachdem, wie oft er unter den letzten fünf war
 const OVERTIME = 4;       // so lange darf der letzte Sprung noch zu Ende gehen
 const NO_MODS = { speed: 1, jump: 1, flip: 1, tolerance: 1, combo: 1, magnet: 1 };
@@ -73,10 +80,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const toward = (v, target, d) => v < target ? Math.min(target, v + d) : Math.max(target, v - d);
 
 export class Game {
-  constructor({ seed = 1, board = {}, world, power = null, level = 1, tricks = [], pet = null, map = 'berg', free = null } = {}) {
+  constructor({ seed = 1, board = {}, world, power = null, level = 1, tricks = [], pet = null, free = null, map = free ? 'park' : 'berg' } = {}) {
     this.world = world ?? new World(seed, free ? freeCourse(mapOf(map).course) : mapOf(map).course, power);
     // Freeride: free = { time: Sekunden oder Infinity }. Keine Lawine, kein Aus; es zählen nur die Tricks.
     this.free = free; this.recent = [];
+    this.map = map; this.feel = { air: 1, pace: 1, rail: 1, ...(free ? {} : mapOf(map).course.feel) }; // Fahrgefühl der Map
     this.mods = { ...NO_MODS, ...board };
     this.world.ensure(2400);
     this.time = 0;
@@ -320,7 +328,7 @@ export class Game {
     }
   }
 
-  get gravity() { return this.active?.kind === 'mond' ? G * MOON : G; }
+  get gravity() { return this.active?.kind === 'mond' ? G * MOON : G * this.feel.air; }
 
   /** Lohnt sich die Superkraft gerade? Dafür zeigt der Knopf „Jetzt!“. */
   get goodMoment() {
@@ -542,7 +550,7 @@ export class Game {
   jump() {
     const r = this.rider;
     if (r.state === 'grind') { r.leap = !!r.rail.secret && r.x > r.rail.x1 - 190; this.endGrind(); }
-    r.vy = Math.min(r.vy, 220) - JUMP * this.mod('jump') * (this.active?.kind === 'mond' ? 1.1 : 1);
+    r.vy = Math.min(r.vy, 220) - JUMP * (this.free ? FREE.jump : 1) * this.mod('jump') * (this.active?.kind === 'mond' ? 1.1 : 1);
     this.takeOff();
     r.jumped = true;
     this.buffer = 0;
@@ -596,10 +604,11 @@ export class Game {
   accelerate(slope, dt, extra = 0) {
     const r = this.rider, th = Math.atan(slope);
     const ramp = 1 + Math.min(0.14, this.stats.distance / 14000);
-    let a = G * SLIDE * Math.sin(th) * (slope > 0 ? this.mod('speed') * ramp : 1) - DRAG * (this.world.lakeAt(r.x) ? 0.2 : 1) * r.speed + extra;
+    let a = G * SLIDE * Math.sin(th) * (slope > 0 ? this.mod('speed') * ramp * this.feel.pace : 1) - DRAG * (this.world.lakeAt(r.x) ? 0.2 : 1) * r.speed + extra;
     if (this.boost > 0) a += 280;
     if (this.active?.kind === 'eis') a += 80; // auf Eis gleitet es sich leichter
     if (r.speed < 260) a += 420;
+    if (this.free) a += FREE.push;
     if (r.mount === 'racer') a = (RACE.speed - r.speed) * 6;
     r.speed = clamp(r.speed + a * dt, 120, MAX_SPEED);
     r.vx = r.speed * Math.cos(th);
@@ -800,7 +809,7 @@ export class Game {
   stepGrind(dt) {
     const r = this.rider, rail = r.rail;
     const k = (rail.y1 - rail.y0) / (rail.x1 - rail.x0);
-    const th = this.accelerate(k, dt, 150);
+    const th = this.accelerate(k, dt, 150 * this.feel.rail);
     r.angle += wrap(th - r.angle) * Math.min(1, dt * 22);
     this.stats.grind += r.vx * dt / UNITS_PER_M;
     r.x += r.vx * dt;
@@ -944,7 +953,7 @@ export class Game {
       const from = r.mount;
       if (!join) r.mount = m.kind;
       if (m.kind === 'glider') this.board();
-      this.trick(join ? 'Enten-Gefolge' : MOUNT_NAMES[m.kind], { duck: 50, glider: 150 }[m.kind] ?? 100);
+      this.trick((MOUNT_NAMES[this.map] ?? MOUNT_NAMES.berg)[join ? 'herd' : m.kind], { duck: 50, glider: 150 }[m.kind] ?? 100);
       this.emit(join ? 'herd' : 'mount', { kind: m.kind, from });
     }
     if (r.state === 'grind') return;
