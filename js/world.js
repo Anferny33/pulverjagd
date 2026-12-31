@@ -8,7 +8,7 @@ const FREE_START = 900;
 /** Schwung, mit dem ein Geysir nach oben wirft. */
 export const GEYSER = 1080;
 const RUNOUT = 1700; // so weit trägt auch ein sehr schneller Sprung nicht in einen Abgrund
-const LISTS = ['rocks', 'rails', 'coins', 'mounts', 'gaps', 'decor', 'vents', 'shows', 'obelisks', 'decks', 'leaps', 'floors', 'towers', 'huts', 'plunges', 'kickers'];
+const LISTS = ['rocks', 'rails', 'coins', 'mounts', 'gaps', 'decor', 'vents', 'shows', 'obelisks', 'decks', 'leaps', 'floors', 'towers', 'huts', 'plunges', 'kickers', 'hangs'];
 /** Tiefer Fall: Höhe der Klippe, Tempo zur Seite und höchstes Falltempo; die Münzen hängen genau auf dieser Bahn. */
 export const PLUNGE = { depth: 4200, vx: 520, vmax: 1500, g: 1300 };
 /** Fallstrecke t Sekunden nach der Kante. */
@@ -31,8 +31,12 @@ export function createRng(seed) {
 
 const smooth = t => t * t * (3 - 2 * t);
 
+/** Schanzen im Freeride: Tempo beim Abheben und Neigung, auf die die Flugzeit gerechnet ist. */
+export const KICK = { min: 640, max: 780, slope: 0.42 };
+const FREE_LAND = 1.02;
+
 /** Strecke für Freeride: dieselbe Map, aber nur Schanzen, Schienen, Schluchten, Hochwege und tiefe Fälle; keine Felsen, Reittiere und Höhlen. */
-export const freeCourse = course => ({ ...course, free: true, deck: null, huts: false, secret: null, canyon: true, tower: true, plunge: true, intro: ['park', 'rail', 'park'], rail: { min: 420, max: 760, more: 0.6, cutFrom: 2 } });
+export const freeCourse = course => ({ ...course, free: true, deck: null, huts: false, secret: null, canyon: true, tower: true, plunge: true, often: { ...course.often, tower: 1.7, plunge: 1.3 }, intro: ['park', 'hang', 'park'], rail: { min: 420, max: 760, more: 0.6, cutFrom: 2 } });
 
 export class World {
   /** course: Eigenheiten einer Map aus maps.js; ohne Angaben entsteht der Schneeberg. power: Superkraft der Figur, für ihre Paradestrecken. */
@@ -59,14 +63,14 @@ export class World {
     this.last = '';
     this.lastLip = -Infinity;
     this.nextMountX = 4200;
-    this.nextDuckX = 0;
+    this.nextDuckX = 0; this.nextHangX = course.hang || course.free ? 9000 : Infinity;
     this.nextGliderX = 9000;
     if (course.free) {
       this.nextMountX = this.nextDuckX = this.nextGliderX = Infinity; this.odd = 0;
       this.nextCanyonX = 5000 + this.deckLuck() * 3000; this.nextTowerX = 12000 + this.deckLuck() * 4000; this.nextPlungeX = 24000 + this.deckLuck() * 9000;
     }
     this.nextKind = this.rng() < 0.5 ? 'yeti' : 'snowmobile';
-    this.intro = [...(course.intro ?? ['kicker', 'rocks', 'duck', 'rail', 'kicker', 'glider'])];
+    this.intro = [...(course.intro ?? ['kicker', 'rocks', ...(course.hang ? ['hang'] : []), 'duck', 'rail', 'kicker', 'glider'])];
     this.emit(-START_X + FREE_START, START_SLOPE);
     this.coinLine(420, 8);
     this.scatter(START_X);
@@ -159,11 +163,12 @@ export class World {
       const due = [['plunge', this.nextPlungeX], ['hut', this.nextHutX], ['tower', this.nextTowerX], ['canyon', this.nextCanyonX], ['deck', this.nextDeckX], ['show', this.nextShowX]].filter(d => x > d[1]).sort((a, b) => a[1] - b[1])[0];
       if (due) return `${due[0]}Segment`;
     }
+    if (x > this.nextHangX && x - this.lastFlight > 6500) return 'hangSegment';
     if (x > this.nextMountX) return 'mountSegment';
     if (x > this.nextGliderX) return 'gliderSegment';
     if (x > this.nextDuckX) return 'duckSegment';
     if (this.course.free) { // Schanzen und Schienen im Wechsel, dazu die Eigenheit der Map
-      const own = this.course.weights ?? {}, list = [['parkSegment', 6], ['railSegment', 2], ['geyserSegment', own.geyserSegment ? 2 : 0], ['duneSegment', own.duneSegment ? 2 : 0]].filter(([k, v]) => v && (k === 'parkSegment' || k !== this.last));
+      const own = this.course.weights ?? {}, list = [['parkSegment', 8], ['railSegment', 1], ['geyserSegment', own.geyserSegment ? 2 : 0], ['duneSegment', own.duneSegment ? 2 : 0]].filter(([k, v]) => v && (k === 'parkSegment' || k !== this.last));
       let r = this.rng() * list.reduce((s, e) => s + e[1], 0);
       for (const [k, v] of list) if ((r -= v) <= 0) return k;
       return list[0][0];
@@ -177,7 +182,7 @@ export class World {
       ['gapSegment', x > (this.course.gapFrom ?? 5000) ? 1 + 1.6 * hard : 0],
       ['geyserSegment', 0],
       ['duneSegment', 0],
-    ].map(([k, v]) => [k, v ? v * (own[k] ?? 1) : k === 'gapSegment' ? 0 : own[k] ?? 0]).filter(([k, v]) => v > 0 && k !== this.last && !(k === 'gapSegment' && ['kickerSegment', 'geyserSegment'].includes(this.last)));
+    ].map(([k, v]) => [k, v ? v * (own[k] ?? 1) : k === 'gapSegment' ? 0 : own[k] ?? 0]).filter(([k, v]) => v > 0 && k !== this.last && !(k === 'rocksSegment' && this.last === 'hangSegment') && !(k === 'gapSegment' && ['kickerSegment', 'geyserSegment'].includes(this.last)));
     let r = this.rng() * w.reduce((s, e) => s + e[1], 0);
     for (const [k, v] of w) if ((r -= v) <= 0) return k;
     return w[0][0];
@@ -205,22 +210,24 @@ export class World {
     this.emit(180, 0.32);
   }
 
-  /** Freeride: Linie aus Schanzen, ein großer Tisch, eine Riesenschanze oder eine Schiene mit Schanze am Ende. */
+  /** Freeride: Linie aus Schanzen, großer Tisch und Riesenschanze im Wechsel oder eine Schiene mit Schanze am Ende. */
   parkSegment() {
-    // down: Anlauf, up: Länge der Schanze, lip: wie steil sie wirft, run: Länge der steilen Landung
-    const jump = (down, up, lip, run) => {
-      this.emit(down, 0.72 + down / 3000); const x0 = this.endX + up * 0.35; this.emit(up, -lip); this.emit(50, this.s); this.kickers.push({ x0, x1: this.endX });
-      this.coinArc(this.endX, this.h, this.s, 9, 540, 1.25); this.lastLip = this.endX; this.s = 0.95; this.emit(run, 0.42); this.emit(240, 0.33);
+    // air: Flugzeit in Sekunden; die Landung ist so lang wie der Flug, danach kommt gleich die nächste Schanze
+    const jump = (down, up, lip, air) => {
+      this.emit(down, 0.68); const x0 = this.endX + up * 0.35; this.emit(up, -lip); this.emit(50, this.s);
+      const x = this.endX, y = this.h, vx = 700, g = 325; this.kickers.push({ x0, x1: x, y, air });
+      for (let i = 1; i <= 12; i++) { const t = air * i / 13; this.addCoin(x + vx * t, y - 26 + (KICK.slope * vx - g * air) * t + g * t * t); }
+      this.lastLip = x; this.s = 0.95; this.emit(KICK.max * air * FREE_LAND, 0.42);
     };
     const kind = this.rng();
-    if (kind < 0.36) for (let i = 0, n = 2 + Math.floor(this.rng() * 2); i < n; i++) jump(this.range(380, 440), this.range(270, 310), 0.58, 820);
-    else if (kind < 0.62) jump(560, 360, 0.72, 1250);
-    else if (kind < 0.8) jump(760, 420, 0.9, 1700); // Riesenschanze
+    if (kind < 0.4) for (let i = 0, n = 2 + Math.floor(this.rng() * 2); i < n; i++) jump(this.range(320, 380), this.range(250, 290), 0.58, 2);
+    else if (kind < 0.62) { jump(360, 270, 0.58, 2); jump(420, 330, 0.7, 2.4); }
+    else if (kind < 0.84) { jump(520, 380, 0.84, 2.9); jump(360, 270, 0.58, 2); } // Riesenschanze
     else {
-      this.emit(200, 0.32);
-      const slope = this.s, x0 = this.endX + 40, len = 520, y0 = this.h + slope * 40 - 50;
+      this.emit(160, 0.32);
+      const slope = this.s, x0 = this.endX + 40, len = 480, y0 = this.h + slope * 40 - 50;
       this.rails.push({ x0, y0, x1: x0 + len, y1: y0 + slope * len }); for (let c = 80; c < len; c += 124) this.addCoin(x0 + c, y0 + slope * c - 30);
-      this.emit(40 + len, slope); this.emit(260, 0.34); jump(420, 300, 0.62, 900);
+      this.emit(40 + len, slope); this.emit(180, 0.34); jump(380, 290, 0.62, 2.3);
     }
   }
 
@@ -382,6 +389,21 @@ export class World {
     this.coins.sort((a, b) => a.x - b.x);
     this.lastLip = x + 3400;
     this.nextPlungeX = this.endX + (42000 + this.deckLuck() * 22000) * this.gap('plunge'); this.rest();
+  }
+
+  /** Steilhang: hinter einer Kuppe fällt die Piste lange steil ab. Wer an der Kuppe springt, segelt drei bis vier Sekunden mit dem Hang. */
+  hangSegment() {
+    this.emit(300, 0.5); this.emit(260, 0.02);
+    const x0 = this.endX, y = this.h, len = this.range(1700, 2500), steep = this.range(1.1, 1.3);
+    this.emit(230, steep); this.emit(len + 190, steep); this.emit(520, 0.3); const x1 = this.endX;
+    this.hangs.push({ x0: x0 - 40, x1, y });
+    if (this.course.free) this.kickers.push({ x0: x0 - 150, x1: x0 + 8, y, air: 2 });
+    for (const [t, up] of [[0.9, 0], [1.7, 50]]) { // Münzringe auf der Flugbahn eines Sprungs an der Kuppe
+      const cx = x0 + 40 + 680 * t, cy = y - 40 - up - 540 * t + 390 * t * t;
+      for (let i = 0; i < 10; i++) this.addCoin(cx + Math.cos(i * Math.PI / 5) * 58, cy + Math.sin(i * Math.PI / 5) * 58);
+    }
+    for (let i = 0; i < 9; i++) this.addCoin(x1 - 1100 + i * 40, this.groundAt(x1 - 1100 + i * 40) - 26); // unten am Hang für alle anderen
+    this.nextHangX = x1 + this.range(8500, 12000); this.lastLip = x1; this.emit(700, 0.32); // unten ist man schnell: erst einmal freie Bahn
   }
 
   /**
