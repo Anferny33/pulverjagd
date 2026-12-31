@@ -10,8 +10,8 @@ import { Sound } from './audio.js';
 import { MAPS, PARK, mapOf } from './maps.js';
 import { installTaps } from './tap.js';
 import { detect, isFull, toggleFull } from './fullscreen.js';
-import { BOARDS, loadSave, writeSave, missionProgress, missionText, finishRun, buyItem, useItem, stockOf, buyBoard, selectBoard, HEROES, buyHero, selectHero, unlockAll, TEST_KEY, buyMap, selectMap, LEVELS, levelOf, levelPrice, levelUp, outfitOf, putOn, buyWear, buyTrick, findSecret, buyPet, selectPet, finishFree } from './progress.js';
-import { ITEMS, ITEM_MAX } from './items.js';
+import { BOARDS, loadSave, writeSave, missionProgress, missionText, finishRun, buyItem, useItem, redeem, stockOf, buyBoard, selectBoard, HEROES, buyHero, selectHero, unlockAll, TEST_KEY, buyMap, selectMap, LEVELS, levelOf, levelPrice, levelUp, outfitOf, putOn, buyWear, buyTrick, findSecret, buyPet, selectPet, finishFree } from './progress.js';
+import { ITEMS, ITEM_MAX, draw } from './items.js';
 import { PETS } from './pets.js';
 
 const $ = id => document.getElementById(id);
@@ -56,10 +56,10 @@ const persist = s => { save = s; store(); };
 
 function newGame() {
   const seed = Number(query.get('seed')) || (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-  game = new Game({ seed, board: board().mods, power: hero().power, level: levelOf(save, save.hero), tricks: ride ? TRICKS.map(t => t.id) : save.tricks, pet: save.pet, rescue: !ride && stockOf(save, 'rettung') > 0, map: view.map.id, free: ride && { time: ride } });
+  game = new Game({ seed, board: board().mods, power: hero().power, level: levelOf(save, save.hero), tricks: ride ? TRICKS.map(t => t.id) : save.tricks, pet: save.pet, rescue: !ride && stockOf(save, 'rettung') > 0, helmet: !ride && stockOf(save, 'helm') > 0, map: view.map.id, free: ride && { time: ride } });
   document.body.classList.toggle('free', !!ride);
   if (test) game.charge = 1; // im Testmodus gleich einsatzbereit
-  if (game.rescue) fetchItem('rettung'); renderKit();
+  if (game.rescue) fetchItem('rettung'); if (game.helmet) fetchItem('helm'); renderKit();
   view.reset(); acc = 0; overTime = 0; settled = true; doneToasts.clear();
   toastTime = 0; $('toast').classList.remove('on');
 }
@@ -163,7 +163,7 @@ const itemPicture = i => { const im = new Image(); im.src = `assets/item-${i.id}
 /** Items, die man in den ersten Sekunden des Laufs antippen kann. */
 function renderKit() {
   $('kit').replaceChildren(...(ride ? [] : ITEMS.filter(i => !i.auto && stockOf(save, i.id))).map(i => {
-    const b = document.createElement('button'), n = document.createElement('b'); n.textContent = stockOf(save, i.id); b.append(itemPicture(i), n); b.setAttribute('aria-label', `${i.name} einsetzen`);
+    const b = document.createElement('button'), n = document.createElement('b'); n.textContent = stockOf(save, i.id); b.append(itemPicture(i), n); b.setAttribute('aria-label', `${i.name} einsetzen`); b.classList.toggle('any', !!i.any);
     const go = () => { if (screen === 'run' && !b.disabled && game.startItem(i.id)) { b.disabled = true; persist(useItem(save, i.id)); b.remove(); } };
     b.addEventListener('pointerdown', go); b.addEventListener('click', e => { if (e.detail === 0) go(); }); return b;
   }));
@@ -277,7 +277,7 @@ const clock = t => `${Math.floor(Math.ceil(t) / 60)}:${String(Math.ceil(t) % 60)
 function updateHud(dt) {
   const s = game.stats, lead = Math.max(0, game.rider.x - game.avalanche.x);
   put('score', num(game.score)); put('meters', !ride ? `${num(s.distance)} m` : ride < Infinity ? clock(game.left) : 'Freeride'); $('meters').classList.toggle('hurry', !!ride && game.left < 10); put('coins', num(s.coins)); put('mult', `×${game.mult}`);
-  $('kit').classList.toggle('on', !ride && !game.over && game.time > 0.3 && game.time < 8);
+  $('kit').classList.toggle('on', !ride && !game.over && game.time > 0.3); $('kit').classList.toggle('late', game.time > 8);
   $('combo').classList.toggle('on', game.mult > 1);
   $('comboBar').style.setProperty('--p', `${game.comboTime / (game.comboMax || 1) * 100}%`);
   $('chase').style.width = `${Math.max(0, Math.min(1, 1 - lead / 1050)) * 100}%`;
@@ -316,6 +316,12 @@ function showResult() {
   if (ride) $('reason').textContent = game.over ? 'Zeit um!' : 'Freeride beendet.';
   $('record').textContent = ride ? (r.newBest ? 'Neuer Freeride-Rekord!' : ride < Infinity ? `Freeride-Rekord ${num(old)}` : 'Endlos zählt nicht als Rekord') : r.newBest ? 'Neuer Rekord!' : `Rekord ${num(save.best)}`;
   $('facts').textContent = ride ? `${num(s.flips)} ${s.flips === 1 ? 'Flip' : 'Flips'} · ${num(s.stunts)} ${s.stunts === 1 ? 'Trick' : 'Tricks'} · ${num(s.combos)} ${s.combos === 1 ? 'Kombi' : 'Kombis'} · beste Serie ×${s.maxMult} · ${num(s.coins)} Münzen` : `${num(s.distance)} m · ${num(s.flips)} ${s.flips === 1 ? 'Flip' : 'Flips'} · ${num(s.coins)} Münzen${r.earned ? ` + ${r.earned} Belohnung` : ''}`;
+  const lucky = $('lucky'); lucky.hidden = true;
+  if (!ride && stockOf(save, 'glueck')) { // Glücksticket
+    const prize = draw(), i = ITEMS.find(x => x.id === prize.item), had = i && stockOf(save, i.id) < ITEM_MAX; persist(redeem(save, prize));
+    const t = document.createElement('span'); t.textContent = had ? `Glücksticket: ${i.name} gewonnen!` : `Glücksticket: ${num(i ? i.price : prize.coins)} Münzen gewonnen!`;
+    lucky.replaceChildren(itemPicture(had ? i : { id: 'glueck' }), t); lucky.hidden = false; sound.play({ type: 'win' });
+  }
   renderMissions($('resultMissions'), before, s, r.completed);
   if (r.newBest || r.completed.length) sound.play({ type: 'win' });
   show('result');
@@ -414,7 +420,7 @@ function frame(now) {
   if (screen === 'run') {
     acc += dt;
     while (acc >= DT) { acc -= DT; game.step(DT); }
-    for (const e of game.drainEvents()) { if (e.type === 'rescue') persist(useItem(save, 'rettung')); view.onEvent(e, game); sound.play(e); if (e.type === 'stunt' && save.tricks.includes(e.id) && !save.landed.includes(e.id)) persist({ ...save, landed: [...save.landed, e.id] }); if (e.type === 'secret' && !save.secrets.includes(e.kind)) { persist(findSecret(save, e.kind)); gift = e.kind; } if (e.type === 'secretEnd' && gift) { toast(`Gefunden: ${wearOf(SECRETS[gift].wear).name}! Jetzt im Shop zum Anziehen.`); gift = null; } }
+    for (const e of game.drainEvents()) { if (e.type === 'rescue') persist(useItem(save, 'rettung')); if (e.type === 'helmet') persist(useItem(save, 'helm')); view.onEvent(e, game); sound.play(e); if (e.type === 'stunt' && save.tricks.includes(e.id) && !save.landed.includes(e.id)) persist({ ...save, landed: [...save.landed, e.id] }); if (e.type === 'secret' && !save.secrets.includes(e.kind)) { persist(findSecret(save, e.kind)); gift = e.kind; } if (e.type === 'secretEnd' && gift) { toast(`Gefunden: ${wearOf(SECRETS[gift].wear).name}! Jetzt im Shop zum Anziehen.`); gift = null; } }
     updateHud(dt); sound.update(game, view.map.id);
     if (game.over && (overTime += dt) > (game.overReason === 'gap' ? 0.9 : 1.3)) showResult();
   }
