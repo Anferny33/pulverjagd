@@ -12,6 +12,7 @@ import { SURF } from './surf.js';
 import { FLUG } from './flug.js';
 import { WERK, wound } from './werk.js';
 import { toys, train, catBehind, dome } from './globus-bild.js';
+import { planets, zorpThings, tower as alienTower } from './zorp-bild.js';
 import { ortBack, ortFront, ortTasks, placeName } from './ort-bild.js';
 import { PORTAL } from './portal.js';
 import { PIZZA } from './pizza.js';
@@ -29,7 +30,7 @@ const FONT = '"Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif';
 const prepared = new Map(); // Farben je Map einmal in Zahlen umgewandelt
 const timesOf = look => prepared.get(look) ?? prepared.set(look, look.times.map(t => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, typeof v === 'string' ? [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)) : v])))).get(look);
 
-const BALL = { berg: ['#ffffff', '#cfe4f7'], stadt: ['#f4fdff', '#a9e6f7'], vulkan: ['#5d5552', '#ff8a24', '#8a807b'], wueste: ['#f0c871', '#cf9a45'], rummel: ['#ffc3dc', '#ff8fc0'], gipfel: ['#ffffff', '#9fdcf2'], ski: ['#ffffff', '#dfe6f7'], globus: ['#ffffff', '#ffe3ea'] }; // Farben der Bälle
+const BALL = { zorp: ['#a6ec3c', '#d6ff8a'], berg: ['#ffffff', '#cfe4f7'], stadt: ['#f4fdff', '#a9e6f7'], vulkan: ['#5d5552', '#ff8a24', '#8a807b'], wueste: ['#f0c871', '#cf9a45'], rummel: ['#ffc3dc', '#ff8fc0'], gipfel: ['#ffffff', '#9fdcf2'], ski: ['#ffffff', '#dfe6f7'], globus: ['#ffffff', '#ffe3ea'] }; // Farben der Bälle
 const SETS = ['', '-dusk', '-night', '']; // welches gemalte Bild zu welcher Tageszeit gehört
 
 const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
@@ -145,6 +146,17 @@ export class Renderer {
     if (e.type === 'ring') { this.pops.push({ x: e.x, y: e.y, text: e.trick ? `Trick im Ring! +${e.coins}` : `+${e.coins}`, color: e.trick ? '#7dff8a' : '#ff9db4', age: 0 }); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; this.add(e.x, e.y, Math.cos(a) * 220 + game.rider.vx * 0.8, Math.sin(a) * 260, 0.5, 4, i % 2 ? '#ff4a5e' : '#ffffff', 60); } }
     if (e.type === 'ringAlle') say('Alle Zuckerringe!', `+${e.coins} Münzen`, '#ff9db4');
     if (e.type === 'trommel') { this.pops.push({ x: e.x, y: e.y - 20, text: e.good ? `Bumm! +${e.coins}` : 'Dong', color: e.good ? '#ffe066' : '#ffffff', age: 0 }); this.puff(e.x, e.y, e.good ? 16 : 8, 220); this.shake = Math.max(this.shake, e.good ? 0.25 : 0.12); if (e.i === 0 && !this.drummed) { this.drummed = true; say('Trommelwirbel!', 'Tipp genau beim Aufprall', '#ffe066'); } }
+    if (e.type === 'orbit') { this.puff(e.x, e.y + 92, 10, 200); if (e.i === 0) say('Planeten-Schleuder!', 'Tipp im grünen Bereich', '#8df6ff'); }
+    if (e.type === 'schleuder') { for (let i = 0; i < (e.good ? 22 : 8); i++) this.add(e.x, e.y, (Math.random() - 0.6) * 420, (Math.random() - 0.3) * 320, 0.7, 3 + Math.random() * 4, ['#8df6ff', '#ffe066', '#ff9df0'][i % 3], 200); if (e.good) { this.turbo = 1; this.pops.push({ x: e.x, y: e.y - 40, text: `Schleuder! +${e.coins}`, color: '#7dff8a', age: 0 }); } }
+    if (e.type === 'kopf') say('Umkehr-Tunnel!', 'Tippen wechselt zwischen Boden und Decke', '#ff9df0');
+    if (e.type === 'zack') { this.shake = Math.max(this.shake, 0.3); for (let i = 0; i < 18; i++) this.add(e.x, e.y + (e.up ? 30 : -30), (Math.random() - 0.3) * 460, (Math.random() - 0.5) * 460, 0.6, 3 + Math.random() * 5, i % 2 ? '#ff7df0' : '#d9a6ff', 600); this.pops.push({ x: e.x, y: e.y + (e.up ? 60 : -40), text: 'Autsch!', color: '#ffd9f6', age: 0 }); }
+    if (e.type === 'kopfAus' && e.clean) say('Kopfüber-Profi!', `Kein Kristall berührt  +${e.coins} Münzen`, '#7dff8a');
+    if (e.type === 'blob') { this.pops.push({ x: e.x, y: e.y - 90, text: `+${e.coins}`, color: '#a8ff8a', age: 0 }); if (e.n === 1) say('Ein Glibber-Alien!', 'Sechs übereinander bringen einen Schatz', '#a8ff8a'); }
+    if (e.type === 'blobTurm') { say('Alien-Turm!', `Sechs Stück  +${e.coins} Münzen`, '#a8ff8a'); const r = game.rider; for (let i = 0; i < 40; i++) this.add(r.x, r.y - 90 - (i % 6) * 24, (Math.random() - 0.5) * 620 + r.vx * 0.7, -Math.random() * 520, 1, 4 + Math.random() * 6, ['#a8f04a', '#ff8fb0', '#7cc8ff'][i % 3], 700); }
+    if (e.type === 'blobWeg') { const r = game.rider; for (let i = 0; i < e.n * 6; i++) this.add(r.x, r.y - 60, (Math.random() - 0.5) * 500, -Math.random() * 480, 0.9, 4 + Math.random() * 5, ['#a8f04a', '#ff8fb0', '#7cc8ff'][e.kinds[i % e.n]], 800); }
+    if (e.type === 'wurmAhead') { say('Die Piste bebt …', 'Da kommt etwas Großes!', '#d9a6ff'); this.shake = 0.9; }
+    if (e.type === 'wurm') { say('Der Weltraumwurm!', 'Tippen: auf seinem Rücken springen', '#d9a6ff'); this.shake = 1; this.puff(e.x, e.y, 44, 460); }
+    if (e.type === 'wurmAus') say('Wurmritt geschafft!', `+${e.coins} Münzen`, '#d9a6ff');
     if (e.type === 'katze') say('Miau?!', 'Eine Riesenkatze schaut in die Kugel', '#ffc27a');
     if (e.type === 'schuetteln') { say('Sie rüttelt die Kugel!', 'Alles schwebt: Tippen stößt dich hoch', '#8df0ff'); this.shake = 1.3; this.flash = Math.max(this.flash || 0, 0.35); this.puff(e.x, e.y, 40, 420); }
     if (e.type === 'landen') say('Schwerelos gelandet!', 'Die Katze winkt zum Abschied', '#ffc27a');
@@ -289,7 +301,7 @@ export class Renderer {
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.moon += clamp((game.active?.kind === 'mond' && !game.over ? 1 : 0) - this.moon, -dt * 0.8, dt * 1.6);
     if (inside) this.cave(pal, cx, game.hidden.kind === 'wal');
-    else { this.sky(pal); this.sunny(game, dt); this.behind = game.toys?.cat ? () => catBehind(this, game) : null; this.mountains(pal, cx); }
+    else { this.sky(pal); this.sunny(game, dt); this.behind = game.toys?.cat ? () => catBehind(this, game) : null; if (this.look.planets) planets(this, cx); this.mountains(pal, cx); }
     if (this.moon > 0) { const g = c.createLinearGradient(0, this.h * 0.3, 0, this.h * 0.75); g.addColorStop(0, 'rgba(43,35,112,0)'); g.addColorStop(1, `rgba(43,35,112,${0.5 * this.moon})`); c.fillStyle = g; c.fillRect(0, 0, this.w, this.h); }
 
     let sx = 0, sy = 0;
@@ -303,7 +315,7 @@ export class Renderer {
     this.omens(w, cx, viewW);
     this.whale(game, cx, viewW); this.pizzaHuts(game, cx, viewW); ortBack(this, game, cx, viewW);
     this.terrain(w, pal, cx, viewW, cy, viewH);
-    this.objects(w, pal, cx, viewW); toys(this, game, cx, viewW, false);
+    this.objects(w, pal, cx, viewW); toys(this, game, cx, viewW, false); zorpThings(this, game, cx, viewW);
     this.ramps(w, cx, viewW);
     this.kickers(w, cx, viewW);
     this.rings(w, cx, viewW); this.on = r; this.high(w, cx, viewW);
@@ -318,7 +330,7 @@ export class Renderer {
     if (game.gondel?.here) this.gondolas(game.gondel, cx, viewW); if (game.ufo) this.ufo(game.ufo, r, dt); if (game.sturm?.here) this.twister(game.sturm, r, false);
     if (game.surfer?.open) this.tag(r.x - 30, r.y - 104 + Math.sin(this.t * 9) * 7, '◀', '#ffe066', 44);
     if (game.surfer?.here) this.avalanche(game, cx, cy, viewH, dt); this.portals(game, cx, viewW, false); this.spout(w, game, dt);
-    this.gates(w, cx, viewW, false); this.player(game, dt, board.id, mode, hero); this.gates(w, cx, viewW, true); ortFront(this, game, cx, viewW); toys(this, game, cx, viewW, true); this.portals(game, cx, viewW, true); this.pizzas(game, dt); this.pops = this.pops.filter(p => (p.age += dt) < 0.9); for (const p of this.pops) { c.globalAlpha = clamp((0.9 - p.age) * 4, 0, 1); this.tag(p.x, p.y - 30 - p.age * 60, p.text, p.color, 30); c.globalAlpha = 1; }
+    this.gates(w, cx, viewW, false); this.player(game, dt, board.id, mode, hero); this.gates(w, cx, viewW, true); ortFront(this, game, cx, viewW); toys(this, game, cx, viewW, true); alienTower(this, game); this.portals(game, cx, viewW, true); this.pizzas(game, dt); this.pops = this.pops.filter(p => (p.age += dt) < 0.9); for (const p of this.pops) { c.globalAlpha = clamp((0.9 - p.age) * 4, 0, 1); this.tag(p.x, p.y - 30 - p.age * 60, p.text, p.color, 30); c.globalAlpha = 1; }
     this.beam(game, dt); if (game.gang) this.gangBalls(game.gang);
     if (game.sturm?.here) this.twister(game.sturm, r, true); if (game.ufo) this.ufoRings(game.ufo, r);
     for (const h of w.huts) if (h.x > cx - 160 && h.x < cx + viewW + 160) this.at(h.x, h.y + 8, () => art.rocketHut(c), Math.atan(w.slopeAt(h.x))); // vor dem Fahrer: Er verschwindet darin und kommt im Schlitten heraus
@@ -406,6 +418,7 @@ export class Renderer {
     if (game.active?.kind === 'flug') wantH = clamp(wantH, 600, 820);
     const ort = game.ort && !game.hidden && mode !== 'menu' && (game.ort.here?.show ?? game.world.shows.find(s => s.ort && r.x > s.x0 - 800 && r.x < s.x1 && !s.over)); if (ort) wantH = ort.ort === 'tor' && (game.ort.here?.u > 1280 || (!game.ort.here && r.x > ort.x0 + 1300)) ? 740 : ort.ort === 'riese' ? 690 : 610;
     if (game.active?.dash) wantH = Math.max(wantH, 600);
+    if (game.host === game.zorp) wantH = Math.max(wantH, game.zorp.mode === 'kopf' ? 560 : 620); else if (game.zorp?.stack.length > 2) wantH = Math.max(wantH, 400 + game.zorp.stack.length * 22);
     if (game.drawing) wantH = Math.max(wantH, 680); // Platz zum Zeichnen
     if (saucer?.lead < 900) wantH = Math.max(wantH, 500, Math.min(660, (UFO.lead + 130) / (0.8 * this.w / this.h)));
     if (r.soar) wantH = Math.max(wantH, 560 + 300 * Math.min(1, r.airTime / 1.6));
@@ -1209,7 +1222,7 @@ export class Renderer {
     this.squash = Math.max(0, this.squash - dt * 3.2);
     this.run += dt * clamp(r.speed / 260, 1.2, 3.2);
     const air = r.state === 'air', flip = air && Math.abs(r.spin) > 4, crash = r.state === 'crash', fly = r.mount === 'glider', big = ['yeti', 'snowmobile', 'racer'].includes(r.mount);
-    const name = r.state === 'roof' && game.host === game.ort ? game.ort.pose : big ? (r.mount === 'yeti' && !(r.belly > 0) ? 'cling' : 'sit') : fly && !r.saucer || r.state === 'roof' && game.host === game.gondel && game.gondel.here?.phase !== 'fly' ? 'hang' : fly ? 'sit' : r.state === 'roof' && game.host === game.surfer ? game.surfer.here?.flip > 0 ? 'grab' : 'surf' : r.state === 'roof' && game.host !== game.raupe ? 'air' : flip ? 'grab' : !crash && game.active?.dash ? 'super' : !crash && game.active?.kind === 'werk' && game.active.wind != null ? 'tuck' : !crash && game.active?.kind === 'eis' && !r.mount ? 'cast' : !crash && game.active?.kind === 'flug' && !r.mount ? game.active.man?.id === 'sturz' ? 'super' : game.active.man?.id === 'looping' ? 'tuck' : 'wings' : air ? 'air' : crash ? 'air' : r.state === 'grind' ? 'grind' : r.mount ? 'surf' : 'ride';
+    const name = r.state === 'roof' && game.host === game.zorp ? game.zorp.pose : r.state === 'roof' && game.host === game.ort ? game.ort.pose : big ? (r.mount === 'yeti' && !(r.belly > 0) ? 'cling' : 'sit') : fly && !r.saucer || r.state === 'roof' && game.host === game.gondel && game.gondel.here?.phase !== 'fly' ? 'hang' : fly ? 'sit' : r.state === 'roof' && game.host === game.surfer ? game.surfer.here?.flip > 0 ? 'grab' : 'surf' : r.state === 'roof' && game.host !== game.raupe ? 'air' : flip ? 'grab' : !crash && game.active?.dash ? 'super' : !crash && game.active?.kind === 'werk' && game.active.wind != null ? 'tuck' : !crash && game.active?.kind === 'eis' && !r.mount ? 'cast' : !crash && game.active?.kind === 'flug' && !r.mount ? game.active.man?.id === 'sturz' ? 'super' : game.active.man?.id === 'looping' ? 'tuck' : 'wings' : air ? 'air' : crash ? 'air' : r.state === 'grind' ? 'grind' : r.mount ? 'surf' : 'ride';
     const stunt = r.stunt && !r.mount ? { id: r.stunt.id, phase: clamp(1 - r.stunt.left / r.stunt.time, 0, 1) } : null;
     // Kleine Zusatzbewegungen: in die Knie nach der Landung, Arme im Fahrtwind, Balance auf der Schiene
     const t = this.t, wave = Math.sin(t * 5), fast = clamp((r.speed - 380) / 500, 0, 1), add = {};

@@ -194,7 +194,7 @@ export class Sound {
       case 'werkLos': if (e.good) [0, 7, 12].forEach((n, i) => { const f = 784 * 2 ** (n / 12); this.tone('triangle', f, f, 0.2, 0.17, i * 0.035); }); else if (e.slip) this.tone('sawtooth', 320, 70, 0.4, 0.14); break;
       case 'glocke': { const f = 523.25 * 2 ** (e.note / 12); this.tone('sine', f * 2, f * 2, 0.5, 0.2); this.tone('triangle', f * 4, f * 4, 0.28, 0.07); this.tone('sine', f * 5.4, f * 5.4, 0.16, 0.04); break; }
       case 'ring': [0, 7, 12].forEach((n, i) => { const f = 659 * 2 ** ((n + (e.n - 1) * 2 + (e.trick ? 5 : 0)) / 12); this.tone('triangle', f, f, 0.24, 0.17, i * 0.04); }); break;
-      case 'glockenAlle': case 'ringAlle': [0, 4, 7, 12, 16].forEach((n, i) => { const f = 659 * 2 ** (n / 12); this.tone('triangle', f, f, 0.26, 0.17, i * 0.07); }); break;
+      case 'glockenAlle': case 'ringAlle': case 'blobTurm': case 'kopfAus': [0, 4, 7, 12, 16].forEach((n, i) => { const f = 659 * 2 ** (n / 12); this.tone('triangle', f, f, 0.26, 0.17, i * 0.07); }); break;
       case 'ortStart': [0, 7, 12, 19].forEach((n, i) => { const f = 523 * 2 ** (n / 12); this.tone('triangle', f, f, 0.24, 0.17, i * 0.05); }); break;
       case 'ortHit': [0, 4, 7].forEach((n, i) => { const f = 523 * 2 ** ((n + (e.n - 1) * 5) / 12); this.tone('triangle', f, f, 0.26, 0.19, i * 0.045); }); this.burst('bandpass', 900, 0.14, 0.5); break;
       case 'ortMiss': this.tone('sine', e.soft ? 240 : 300, e.soft ? 190 : 130, 0.18, e.soft ? 0.08 : 0.16); break;

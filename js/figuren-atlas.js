@@ -265,5 +265,17 @@ export const BALLON_ATLAS = {
    "h": 448,
    "img": "ballon"
   }
+ },
+ "zorp": {
+  "ballon": {
+   "u": 2.4,
+   "ax": 89.48,
+   "ay": 4.48,
+   "x": 0,
+   "y": 0,
+   "w": 430,
+   "h": 415,
+   "img": "ballon"
+  }
  }
 };

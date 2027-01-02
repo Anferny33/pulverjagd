@@ -62,7 +62,7 @@ export class World {
     this.nextHutX = course.huts ? 12000 + this.deckLuck() * 6000 : Infinity;
     this.nextPlungeX = course.plunge ? 28000 + this.deckLuck() * 16000 : Infinity;
     this.nextCloudX = course.hang || course.free ? 14000 + this.deckLuck() * 7000 : Infinity;
-    this.nextLoopX = course.loops ? 9000 : Infinity; this.nextCatX = course.katze ? gang === 'neu' ? 5000 : 11000 : Infinity;
+    this.nextLoopX = course.loops ? 9000 : Infinity; this.nextCatX = course.katze || course.wurm ? gang === 'neu' ? 5000 : 11000 : Infinity;
     // foes: true = alle in zufälliger Reihenfolge, sonst nur die genannte Überraschung (Namen wie in GANG_RUN)
     const when = createRng(seed * 13 + 5); this.gangLuck = when; this.foes = gang === 'neu' ? true : gang; this.bag = gang === 'neu' ? ['portal', 'pizza', ...(course.whale ? ['whale'] : [])] : []; // 'neu': zuerst die neuesten, für den Entwickler-Modus, und dichter hintereinander; ein Portal überspringt etwa 8000
     this.fresh = this.bag.length;  this.foe = this.nextFoe(); this.nextGangX = gang ? 7000 + when() * 9000 : Infinity;
@@ -211,6 +211,7 @@ export class World {
       ['gapSegment', x > (this.course.gapFrom ?? 5000) ? 1 + 1.6 * hard : 0],
       ['geyserSegment', 0],
       ['duneSegment', 0], ['boxSegment', 0], ['drumSegment', 0], ['ringSegment', 0],
+      ['orbitSegment', 0], ['blobSegment', 0], ['kopfSegment', 0],
     ].map(([k, v]) => [k, v ? v * (own[k] ?? 1) : k === 'gapSegment' ? 0 : own[k] ?? 0]).filter(([k, v]) => v > 0 && k !== this.last && !(k === 'rocksSegment' && this.last === 'hangSegment') && !(k === 'gapSegment' && ['kickerSegment', 'geyserSegment'].includes(this.last)));
     let r = this.rng() * w.reduce((s, e) => s + e[1], 0);
     for (const [k, v] of w) if ((r -= v) <= 0) return k;
@@ -301,10 +302,23 @@ export class World {
   }
   /** Große Schanze mit drei Zuckerringen in der Luft. */
   ringSegment() { this.emit(340, 0.7); this.emit(240, -0.36); this.emit(40, this.s); this.toys.push({ kind: 'ramp', x: this.endX - STEP, y: this.groundAt(this.endX - STEP) }); this.lastLip = this.endX; this.coinArc(this.endX, this.h, this.s, 6, 380); this.s = 0.85; this.emit(500, 0.5); this.emit(1000, 0.4); this.emit(160, 0.32); }
+  /** Planet Zorp: drei kleine Planeten in einer Reihe, der erste fängt einen auf der Piste ein. */
+  orbitSegment() {
+    this.emit(300, 0.3); const row = this.endX, of = 3; for (let i = 0; i < of; i++) { this.toys.push({ kind: 'orbit', x: this.endX, y: this.h - (i ? 290 : 152), row, i, of }); this.emit(i < of - 1 ? 600 : 260, 0.34); }
+    this.emit(1500, 0.44); this.coinLine(this.endX - 420, 7); this.lastLip = this.endX - 500; this.emit(160, 0.32);
+  }
+  /** Drei hüpfende Glibber-Aliens; wer alle berührt, hat nach zwei Abschnitten den Turm voll. */
+  blobSegment() { this.emit(240, 0.34); for (let i = 0; i < 3; i++) { this.toys.push({ kind: 'blob', x: this.endX, y: this.h, c: Math.floor(this.rng() * 3) }); this.emit(230, i % 2 ? 0.5 : 0.24); } this.emit(200, 0.34); }
+  /** Umkehr-Tunnel: Kristalle mal unten, mal oben, die Münzen liegen auf der freien Seite. */
+  kopfSegment() {
+    this.emit(260, 0.34); const x0 = this.endX, spikes = []; for (let i = 0; i < 6; i++) this.emit(430, i % 2 ? 0.28 : 0.4); const x1 = this.endX; let side = 0;
+    for (let x = x0 + 560; x < x1 - 420; x += 400) { side = this.rng() < 0.72 ? 1 - side : side; const s = { x, side, hit: false, age: 0 }; spikes.push(s); for (let j = -2; j <= 2; j++) { const px = x + j * 52, y = this.groundAt(px); if (y != null) this.addCoin(px, side ? y - 26 : y - 196); } }
+    this.toys.push({ kind: 'kopf', x0, x1, spikes }); this.emit(420, 0.38); this.lastLip = this.endX - 300; this.emit(140, 0.32);
+  }
   /** Lange, ruhige Wellen: Hier schaut die Riesenkatze herein und rüttelt an der Kugel. */
   katzeSegment() {
-    const x0 = this.endX; for (let i = 0; i < 6; i++) { this.emit(460, 0.5); this.emit(440, 0.26); } this.emit(200, 0.32);
-    this.toys.push({ kind: 'katze', x0, x1: this.endX }); this.nextCatX = this.endX + (this.orte === 1 ? 11000 : 21000 + this.deckLuck() * 9000); this.rest();
+    const x0 = this.endX; for (let i = 0; i < (6); i++) { this.emit(460, this.course.wurm ? 0.42 : 0.5); this.emit(440, this.course.wurm ? 0.3 : 0.26); } this.emit(200, 0.32);
+    this.toys.push({ kind: this.course.wurm ? 'wurm' : 'katze', x0, x1: this.endX }); if (this.course.wurm) this.emit(500, 0.36); this.nextCatX = this.endX + (this.course.wurm ? 12000 : 0) + (this.orte === 1 ? 11000 : 21000 + this.deckLuck() * 9000); this.rest();
   }
 
   duneSegment(hard) {
@@ -715,7 +729,7 @@ export class World {
       const y = this.groundAt(x);
       if (y == null || Math.abs(this.slopeAt(x)) > 0.6 || this.decks.some(d => (x > d.x0 - 60 && x < d.lake + 60) || Math.abs(x - d.x1) < 170) || this.huts.some(h => Math.abs(x - h.x) < 230) || this.plunges.some(p => Math.abs(x - p.x) < 200) || [...this.towers, ...this.banks].some(t => x > t.x0 - 60 && x < t.x1 + 60) || this.leaps.some(l => x > l.x - 420 && x < l.x + 30)) continue;
       const near = o => Math.abs(o.x - x) < 90;
-      if (this.toys.some(o => o.x != null && Math.abs(o.x - x) < 130)) continue;
+      if (this.toys.some(o => o.x != null && Math.abs(o.x - x) < 130 || o.kind === 'kopf' && x > o.x0 - 60 && x < o.x1 + 60)) continue;
       if (this.mounts.some(near) || this.vents.some(near) || this.decor.some(d => d.kind === 'warning' && Math.abs(d.x - x) < 50)) continue;
       const r = this.rng();
       let at = r; const kind = this.course.decor?.find(([, part]) => (at -= part) <= 0)?.[0] ?? (r < 0.86 ? 'pine' : r < 0.91 ? 'cabin' : r < 0.96 ? 'snowman' : 'fence');

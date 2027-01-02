@@ -178,6 +178,29 @@ export const MAPS = [
       flakes: { color: '#ffffff', fall: 0.75, size: 2.3, alpha: 1 },
     },
   },
+  {
+    id: 'zorp', type: 'all', name: 'Planet Zorp', price: 225, perk: 'Fremder Eisplanet: kopfüber fahren, um Planeten sausen und auf einem Riesenwurm reiten',
+    caught: 'Die Lawine war schneller.', fell: 'Ab ins Weltall.', gap: 'Krater-Schlucht!',
+    // toys und wurm: Dinge aus zorp.js; etwas weniger Schwerkraft als anderswo
+    course: { secret: 'zorp', way: 'berg', wurm: true, often: { tower: 0.8, deck: 0.8, canyon: 1.2, plunge: 1.3, hut: 1.1 }, feel: { air: 0.85, rail: 1.1 }, hang: true, canyon: true, tower: true, huts: true, plunge: true, deck: { slots: ['spike', 'rock', 'spike'] }, intro: ['blob', 'duck', 'orbit', 'hang', 'kopf', 'rail'], weights: { rollSegment: 0.35, kickerSegment: 0.8, rocksSegment: 0.9, railSegment: 1, gapSegment: 2.6, orbitSegment: 1.3, blobSegment: 1.8, kopfSegment: 0.9 }, gapFrom: 4500, rail: { min: 380, max: 700, more: 0.4 }, spacing: 1.2,
+      decor: [['pine', 0.56], ['balloons', 0.1], ['cabin', 0.13], ['snowman', 0.08], ['fence', 0.13]] },
+    look: {
+      tower: 'Raumstation', planets: true,
+      deck: { warn: 'Dünner Kristall!', enter: 'Kristallhöhle!', floor: ['#eadcff', '#8a62c8', '#2c1650'] },
+      times: [
+        { top: '#6b4fd8', low: '#ffd2f2', sun: '#fff2d8', tint: '#ffffff', night: 0 },
+        { top: '#3f57c8', low: '#9ff0e6', sun: '#eaffd8', tint: '#e6f6ff', night: 0.25 },
+        { top: '#160f45', low: '#7a3fa8', sun: '#e8f0ff', tint: '#b0a0ea', night: 1 },
+        { top: '#8a55cf', low: '#ffc9a8', sun: '#ffeed0', tint: '#fff0ea', night: 0.1 },
+      ],
+      mist: [226, 212, 250], aurora: true, shadow: '78,58,150',
+      dot: ['255,255,255', '246,238,255', '218,200,246'], mass: null, spray: ['snow'], rubble: '#8a62c8',
+      shade: '140,112,206', edge: ['rgba(160,132,222,.2)', '#ffffff'], track: 'rgba(138,110,206,.6)',
+      cliff: ['62,36,110', '104,70,164', '172,138,220'], abyss: ['30,12,66', '12,5,36'],
+      rail: { post: ['#22164a', '#9aa4c8', 7], beam: [['#22164a', 11, 4], ['#2fd6e0', 8.4, 4], ['#1590a4', 2.6, 6.6], ['#e0ffff', 2, 1.8]] },
+      flakes: { color: '#f4e8ff', fall: 0.6, size: 2.2, alpha: 0.9 },
+    },
+  },
 ];
 
 /** Eigene Strecke für Freeride, nicht im Shop. base: nicht vorhandene Bilder kommen vom Schneeberg. */
@@ -202,6 +225,7 @@ export const MAP_TYPES = [
   { id: 'heiss', name: 'Heiße Welten', perk: 'Lava, Dünen und viel Sonne' },
   { id: 'trubel', name: 'Stadt & Trubel', perk: 'Lichter, Loopings und Schienen' },
   { id: 'zauber', name: 'Zauberwelten', perk: 'Hier ist nichts, wie es scheint' },
+  { id: 'all', name: 'Weltall', perk: 'Ferne Planeten und ihre Bewohner' },
 ];
 export const mapsIn = type => MAPS.filter(m => m.type === type);
 export const mapFolders = () => MAP_TYPES.filter(t => mapsIn(t.id).length);
